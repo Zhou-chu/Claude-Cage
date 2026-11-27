@@ -82,6 +82,22 @@ printf '%s\n' '{"reason":"查看宿主系统版本","command":"Get-ComputerInfo 
 
 服务端单元/协议测试及单独启动的真实MCP→SSH验证，不等于Desktop应用已加载工具。必须由Desktop实际工具调用确认，不能再用云端Shell执行`ssh`测试替代。详细提示在客机`~/.config/cage-host/DESKTOP-SSH.md`。长构建应在宿主记录日志并查询状态；超时或截断可能代表结果未知，不自动重试。
 
+## 两台授权Windows设备的工作目录挂载
+
+在两台设备都已按前述流程独立授权、SSH实测通过后，可将各自标准用户`cageops`的`cage-work`目录读写挂载到客机。客机需要已有SSHFS及FUSE；不安装系统网络组件、不改变Windows权限、不开整盘共享。
+
+```powershell
+# 在宿主普通PowerShell中执行；默认处理两个已授权目标
+.\install-guest-work-mounts.ps1
+.\install-guest-work-mounts.ps1 -Action status
+# 按需卸载，不删除远端文件
+.\install-guest-work-mounts.ps1 -Action unmount -Target laptop
+```
+
+挂载位置为客机`~/Remote/windows-host`及`~/Remote/laptop`，同时增加GTK3文件选择器书签，保留原有书签。挂载复用MCP已有目标注册、严格主机键验证和受控代理；文件操作仍受远端`cageops`实际权限约束，不包含其他账号目录或管理员权限。挂载不设置`allow_other`，不自动重试或开机挂载；客机重启、远端离线或挂载断开时，明确检查状态再按需卸载并重新挂载。`status`仅报告挂载存在，不代表连接仍健康。正常卸载失败时先关闭使用该目录的应用，不强制卸载。
+
+Claude Desktop的本地文件选择器可尝试从`~/Remote`选取文件；GTK3书签不保证所有应用的专用文件列表都呈现。云端代码执行环境不获得这些Linux路径，仍使用本地SSH/MCP工具或显式上传。此功能只针对两个获准工作目录，不自动授权新路径。
+
 ## 新Windows设备的一次性授权
 
 `enroll-windows-peer.ps1`、`host-access-common.ps1`与`sshd-system-validation.ps1`放在一起，在**目标电脑本人管理员PowerShell**运行。参数为客机公钥、客机/目标tailnet IPv4、目标Windows计算机名和专用标准用户名。必须显式加`-UseSystemValidation`授权一次性、固定用途的SYSTEM配置校验；先加`-CheckOnly`预检，再去掉此开关应用。脚本会以计算机名阻止误在其他设备执行；需要已有以LocalSystem运行的sshd，不安装VPN或SSH、不改防火墙、不安装审批代理。
